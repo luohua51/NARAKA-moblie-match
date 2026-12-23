@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>永劫无间 · 叠加层</title>
+<style>
+  @font-face {
+    font-family: 'RussoOne';
+    src: url('/fonts/RussoOne-Regular.ttf') format('truetype');
+    font-display: swap;
+  }
+  :root {
+    --red: #e11920;
+    --red-dark: #b50f15;
+    --ink: #151820;
+    --sub: #5a6270;
+    --line: rgba(20,24,32,.14);
+    --glass: rgba(255,255,255,.93);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: transparent !important;
+    color: var(--ink);
+    font-family: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    user-select: none;
+  }
+
+  /* 左上：实时战绩榜 */
+  #liveBoard {
+    position: fixed; left: 24px; top: 22px;
+    width: 372px;
+    background: var(--glass);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    box-shadow: 0 10px 26px rgba(18,22,30,.15);
+    overflow: hidden;
+    backdrop-filter: blur(10px);
+    display: none;
+    z-index: 10;
+  }
+  #liveBoard.show { display: block; }
+  #liveBoard::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+    background: var(--red); z-index: 2;
+  }
+  .lb-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 12px 8px 16px;
+    background: linear-gradient(90deg, #1a1e26, #2a303c);
+    color: #fff; font-weight: 900; font-size: 15px; letter-spacing: .06em;
+  }
+  .lb-head .game { font-family: 'RussoOne', sans-serif; color: #ff8085; font-size: 14px; }
+  .lb-cols {
+    display: grid;
+    grid-template-columns: 26px 1fr 40px 60px 64px;
+    align-items: center; gap: 4px;
+    padding: 6px 10px 6px 14px;
+    background: rgba(20,24,32,.06);
+    border-bottom: 1px solid rgba(20,24,32,.10);
+    font-size: 12px; font-weight: 900; color: var(--sub);
+    text-align: center;
+  }
+  .lb-cols .c-name { text-align: left; padding-left: 2px; }
+  .lb-cols .c-total { text-align: right; padding-right: 2px; }
+
+  .lb-list { padding: 2px 0; }
+  .lb-row {
+    display: grid;
+    grid-template-columns: 26px 1fr 40px 60px 64px;
+    align-items: center; gap: 4px;
+    padding: 4px 10px 4px 14px;
+    border-bottom: 1px solid rgba(20,24,32,.06);
+  }
+  .lb-row:last-child { border-bottom: none; }
+  .lb-row.mp-row { background: rgba(225,25,32,.055); }
+  .lb-rank { font-family: 'RussoOne', sans-serif; font-size: 15px; color: var(--sub); text-align: center; }
+  .lb-rank.p1 { color: #d99a00; }
+  .lb-rank.p2 { color: #6e7787; }
+  .lb-rank.p3 { color: #b86b35; }
+  .lb-name {
+    display: flex; align-items: center; gap: 4px; min-width: 0;
+    font-family: 'RussoOne', "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-weight: 700; color: var(--ink); font-size: 14px;
+    letter-spacing: .01em;
+  }
+  .lb-name-text {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .lb-mp-tag {
+    flex-shrink: 0;
+    font-size: 10px; font-weight: 900; color: #fff;
+    background: var(--red); padding: 1px 4px; border-radius: 3px;
+    line-height: 1.3; font-family: "Microsoft YaHei", sans-serif;
+  }
+  .lb-mp-tag.champ {
+    background: linear-gradient(135deg, #ffe9a8, #e6c377);
+    color: #151820;
+  }
+  .lb-hero {
+    width: 34px; height: 34px; border-radius: 7px; overflow: hidden;
+    border: 1.5px solid rgba(20,24,32,.18); background: #e9edf2; margin: 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 800; color: var(--sub); transition: all .25s;
+  }
+  .lb-hero img { width: 100%; height: 100%; object-fit: cover; }
+  .lb-hero.dead { filter: grayscale(1) brightness(.72); opacity: .45; border-color: rgba(20,24,32,.12); }
+  .lb-hero.alive { border-color: rgba(225,25,32,.55); box-shadow: 0 0 6px rgba(225,25,32,.25); }
+  .lb-kills { text-align: center; font-family: 'RussoOne', sans-serif; font-size: 17px; color: var(--ink); font-weight: 700; }
+  .lb-total { text-align: right; font-family: 'RussoOne', sans-serif; font-size: 19px; color: var(--red); padding-right: 2px; }
+
+  /* 右下：导播卡 */
+  #directorCard {
+    position: fixed; right: 26px; bottom: 22px;
+    width: 480px; height: 224px;
+    display: none; align-items: stretch;
+    overflow: visible;
+    z-index: 20;
+  }
+  #directorCard.show { display: flex; }
+
+  .dc-bg {
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,.96), rgba(244,247,251,.92));
+    border: 1px solid rgba(225,25,32,.28);
+    border-radius: 13px;
+    box-shadow: 0 14px 34px rgba(18,22,30,.17);
+    overflow: hidden;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    z-index: 1;
+  }
+  .dc-bg::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px;
+    background: linear-gradient(180deg, #ff4b52, var(--red-dark));
+    z-index: 2;
+  }
+  .dc-bg::after {
+    content: ''; position: absolute; right: -32px; top: -32px;
+    width: 130px; height: 130px;
+    background: linear-gradient(135deg, transparent 45%, rgba(225,25,32,.10) 45%);
+    pointer-events: none;
+  }
+
+  .dc-info {
+    position: relative; z-index: 3;
+    flex: 1; min-width: 0;
+    padding: 18px 242px 16px 24px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .dc-name {
+    font-family: 'RussoOne', "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 29px; font-weight: 700; color: var(--ink);
+    line-height: 1.06; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    letter-spacing: .01em;
+  }
+  .dc-tag-row { display: flex; align-items: center; gap: 8px; margin-top: 7px; flex-wrap: wrap; }
+  .dc-tag {
+    display: inline-block; font-size: 13px; font-weight: 900; color: #fff;
+    background: #1a1e26; padding: 3px 11px; border-radius: 4px;
+    transform: skewX(-8deg);
+  }
+  .dc-tag > span { display: inline-block; transform: skewX(8deg); }
+  .dc-mp-badge {
+    display: none; font-size: 13px; font-weight: 900; color: #fff;
+    background: linear-gradient(135deg, #ff2a32, var(--red-dark));
+    padding: 3px 11px; border-radius: 4px;
+    transform: skewX(-8deg);
+    box-shadow: 0 4px 12px rgba(225,25,32,.32);
+  }
+  .dc-mp-badge > span { display: inline-block; transform: skewX(8deg); }
+  .dc-mp-badge.champ {
+    background: linear-gradient(135deg, #ffe9a8, #e6c377);
+    color: #151820;
+    box-shadow: 0 4px 12px rgba(217,154,0,.32);
+  }
+  .dc-meta {
+    font-size: 12px; font-weight: 800; color: var(--sub);
+    white-space: nowrap;
+  }
+  .dc-stats { display: flex; gap: 20px; margin-top: 8px; }
+  .dc-stat { display: flex; flex-direction: column; gap: 3px; }
+  .dc-stat .label { font-size: 13px; color: var(--sub); font-weight: 800; white-space: nowrap; }
+  .dc-stat .val { font-family: 'RussoOne', sans-serif; font-size: 33px; color: var(--ink); line-height: 1; }
+  .dc-stat .val.red { color: var(--red); font-size: 39px; }
+
+  .dc-hero {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 228px;
+    height: 344px;
+    z-index: 4;
+    pointer-events: none;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    border-bottom-right-radius: 13px;
+    overflow: hidden;
+  }
+  .dc-hero img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    filter: drop-shadow(0 12px 20px rgba(0,0,0,.24));
+  }
+  .dc-hero::after {
+    content: '';
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 56px;
+    background: linear-gradient(to top, rgba(246,248,251,.96), transparent);
+    pointer-events: none;
+  }
+  .dc-hero .placeholder {
+    width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'RussoOne', serif; font-size: 110px;
+    color: rgba(20,24,32,.12);
+  }
+
+  /* 武道对决：左右中间小卡片 */
+  .wudao-duel-card {
+    position: fixed;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 240px;
+    padding: 10px 16px 10px 12px;
+    display: none;
+    align-items: center;
+    gap: 12px;
+    background: linear-gradient(135deg, rgba(255,255,255,.96), rgba(244,247,251,.92));
+    border: 1px solid rgba(225,25,32,.30);
+    border-radius: 12px;
+    box-shadow: 0 12px 28px rgba(18,22,30,.18);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    z-index: 30;
+    overflow: hidden;
+  }
+  .wudao-duel-card.show { display: flex; animation: duelIn .35s ease-out; }
+  @keyframes duelIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  .wudao-duel-card.left {
+    left: 24px;
+    border-left: 5px solid var(--red);
+  }
+  .wudao-duel-card.right {
+    right: 24px;
+    border-right: 5px solid var(--red);
+    flex-direction: row-reverse;
+    padding: 10px 12px 10px 16px;
+    text-align: right;
+  }
+  .duel-avatar {
+    width: 54px; height: 54px; border-radius: 50%; flex-shrink: 0;
+    border: 2px solid rgba(225,25,32,.5);
+    background: #e9edf2; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'RussoOne', sans-serif; font-size: 20px; color: var(--red); font-weight: 900;
+    box-shadow: 0 4px 10px rgba(225,25,32,.16);
+  }
+  .duel-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .duel-info { min-width: 0; flex: 1; }
+  .duel-label {
+    font-size: 10px; font-weight: 900; color: #fff; background: var(--red);
+    display: inline-block; padding: 1px 6px; border-radius: 3px;
+    letter-spacing: .08em; margin-bottom: 3px;
+  }
+  .duel-name {
+    font-family: 'RussoOne', "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 20px; font-weight: 700; color: var(--ink);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .duel-idle { font-size: 13px; color: var(--sub); font-weight: 700; }
+</style>
+</head>
+<body>
+
+<div id="liveBoard">
+  <div class="lb-head">
+    <span>实时战绩榜</span>
+    <span class="game" id="lbGame">第1局</span>
+  </div>
+  <div class="lb-cols">
+    <span>#</span>
+    <span class="c-name">选手</span>
+    <span>状态</span>
+    <span>本局击败</span>
+    <span class="c-total">总积分</span>
+  </div>
+  <div class="lb-list" id="lbList"></div>
+</div>
+
+<div id="directorCard">
+  <div class="dc-bg"></div>
+  <div class="dc-info">
+    <div>
+      <div class="dc-name" id="dcName">选手</div>
+      <div class="dc-tag-row">
+        <div class="dc-tag"><span id="dcTag">第1局</span></div>
+        <div class="dc-mp-badge" id="dcMpBadge"><span>赛 点</span></div>
+        <div class="dc-meta" id="dcMeta"></div>
+      </div>
+    </div>
+    <div class="dc-stats">
+      <div class="dc-stat">
+        <div class="label">本局击败数</div>
+        <div class="val" id="dcKills">0</div>
+      </div>
+      <div class="dc-stat">
+        <div class="label">当前总积分</div>
+        <div class="val red" id="dcTotal">0.0</div>
+      </div>
+    </div>
+  </div>
+  <div class="dc-hero" id="dcHero">
+    <div class="placeholder">?</div>
+  </div>
+</div>
+
+<div class="wudao-duel-card left" id="wudaoLeftCard">
+  <div class="duel-avatar" id="wudaoLeftAvatar">?</div>
+  <div class="duel-info">
+    <div class="duel-label">武道对决</div>
+    <div class="duel-name" id="wudaoLeftName">待选择</div>
+  </div>
+</div>
+
+<div class="wudao-duel-card right" id="wudaoRightCard">
+  <div class="duel-avatar" id="wudaoRightAvatar">?</div>
+  <div class="duel-info">
+    <div class="duel-label">武道对决</div>
+    <div class="duel-name" id="wudaoRightName">待选择</div>
+  </div>
+</div>
+
+<script>
+const API = 'https://match-production-529746ca.up.railway.app';
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+const fmtScore = n => (n || 0).toFixed(1);
+
+function heroIconUrl(name) {
+  if (!name) return '';
+  const s = String(name);
+  return `/hero_icons/${encodeURIComponent(s.includes('.') ? s : s + '.webp')}`;
+}
+function heroUrl(name) {
+  if (!name) return '';
+  const s = String(name);
+  return `/heroes/${encodeURIComponent(s.includes('.') ? s : s + '.webp')}`;
+}
+function calcRankPoints(rank) {
+  if (!rank) return 0;
+  switch (rank) {
+    case 1: return 1.2;
+    case 2: return 0.9;
+    case 3: return 0.5;
+    case 4: return 0.4;
+    case 5: return 0.3;
+    case 6: return 0.2;
+    case 7: return 0.1;
+    default: return 0;
+  }
+}
+function calcGameScore(kills, rank) {
+  return (kills || 0) * 1 + calcRankPoints(rank);
+}
+
+const evtSource = new EventSource(API + '/api/events');
+evtSource.onmessage = e => {
+  try { render(JSON.parse(e.data)); } catch (err) { console.error(err); }
+};
+evtSource.onerror = () => console.warn('SSE 断开，自动重连…');
+
+function renderDuelSide(elAvatar, elName, playerId, playersList) {
+  const p = playersList.find(x => x.id === playerId);
+  if (!p) {
+    elAvatar.textContent = '?';
+    elName.innerHTML = '<span class="duel-idle">待选择</span>';
+    return;
+  }
+  const initial = escapeHtml(String(p.id || '?').charAt(0));
+  if (p.avatar) {
+    elAvatar.innerHTML = `<img src="/avatars/${encodeURIComponent(p.avatar)}" onerror="this.parentNode.textContent='${initial}'">`;
+  } else {
+    elAvatar.textContent = initial;
+  }
+  elName.textContent = p.id;
+}
+
+function render(data) {
+  const g = data.currentGame || 0;
+  const players = data.players || [];
+  const standings = data.standings || [];
+  const maxGames = data.maxGames || 5;
+  const threshold = data.threshold || 12.5;
+  const wudaoOn = !!data.wudaoEnabled;
+
+  const duelVisible = wudaoOn && !!data.wudaoMatchVisible;
+  const liveVisible = !duelVisible && data.liveBoardVisible !== false;
+  const cardVisible = !duelVisible && data.cardVisible !== false && !!data.cardPlayerId;
+
+  document.getElementById('liveBoard').classList.toggle('show', liveVisible);
+  document.getElementById('directorCard').classList.toggle('show', cardVisible);
+
+  const leftCard = document.getElementById('wudaoLeftCard');
+  const rightCard = document.getElementById('wudaoRightCard');
+  leftCard.classList.toggle('show', duelVisible);
+  rightCard.classList.toggle('show', duelVisible);
+
+  if (duelVisible) {
+    renderDuelSide(
+      document.getElementById('wudaoLeftAvatar'),
+      document.getElementById('wudaoLeftName'),
+      data.wudaoPlayerA,
+      players.length ? players : standings
+    );
+    renderDuelSide(
+      document.getElementById('wudaoRightAvatar'),
+      document.getElementById('wudaoRightName'),
+      data.wudaoPlayerB,
+      players.length ? players : standings
+    );
+    return;
+  }
+
+  document.getElementById('lbGame').textContent = `第${g + 1}局`;
+
+  const sorted = standings.length
+    ? standings
+    : players.map(p => {
+        let total = data.wudaoEnabled ? (p.wudaoScore || 0) : 0;
+        for (let i = 0; i < maxGames; i++) total += calcGameScore(p.kills?.[i], p.ranks?.[i]);
+        return { ...p, total };
+      });
+
+  let listHtml = '';
+  sorted.forEach((p, idx) => {
+    const place = p.place || idx + 1;
+    const placeCls = place === 1 ? 'p1' : place === 2 ? 'p2' : place === 3 ? 'p3' : '';
+    const safeId = escapeHtml(p.id);
+    const total = Number(p.total) || 0;
+    const isChamp = !!p.isChampion;
+    const isMP = total >= threshold && !isChamp;
+
+    const gameObj = p.games?.[g];
+    const hero = gameObj?.hero || (p.heroes && p.heroes[g]) || '';
+    const kills = gameObj?.kills ?? (p.kills?.[g] || 0);
+    const rank = gameObj?.rank ?? p.ranks?.[g] ?? null;
+    const deadFlag = gameObj?.dead ?? p.dead?.[g];
+    const isDead = deadFlag === true || (deadFlag === undefined && rank && rank !== 1);
+
+    const iconHtml = hero
+      ? `<img src="${heroIconUrl(hero)}" onerror="this.parentNode.textContent='?'">`
+      : '?';
+
+    listHtml += `
+      <div class="lb-row ${isMP ? 'mp-row' : ''}">
+        <div class="lb-rank ${placeCls}">${place}</div>
+        <div class="lb-name" title="${safeId}">
+          <span class="lb-name-text">${safeId}</span>
+          ${isChamp ? '<span class="lb-mp-tag champ">冠</span>' : (isMP ? '<span class="lb-mp-tag">赛</span>' : '')}
+        </div>
+        <div class="lb-hero ${isDead ? 'dead' : 'alive'}">${iconHtml}</div>
+        <div class="lb-kills">${kills}</div>
+        <div class="lb-total">${fmtScore(total)}</div>
+      </div>
+    `;
+  });
+  document.getElementById('lbList').innerHTML =
+    listHtml || '<div style="padding:12px;text-align:center;color:#888;font-size:13px;">等待数据…</div>';
+
+  if (cardVisible) {
+    const p = sorted.find(x => x.id === data.cardPlayerId) || players.find(x => x.id === data.cardPlayerId);
+    if (p) {
+      const gameObj = p.games?.[g] || {};
+      const hero = gameObj.hero || (p.heroes && p.heroes[g]) || '';
+      const kills = gameObj.kills ?? (p.kills?.[g] || 0);
+      const place = p.place || '';
+      const total = Number(p.total) || 0;
+      const isChamp = !!p.isChampion;
+      const isMP = total >= threshold && !isChamp;
+
+      const nameEl = document.getElementById('dcName');
+      nameEl.textContent = p.id;
+      nameEl.title = p.id;
+      document.getElementById('dcTag').textContent = `第${g + 1}局`;
+
+      const mpBadgeEl = document.getElementById('dcMpBadge');
+      if (isChamp) {
+        mpBadgeEl.style.display = 'inline-block';
+        mpBadgeEl.className = 'dc-mp-badge champ';
+        mpBadgeEl.innerHTML = '<span>🏆 冠军</span>';
+      } else if (isMP) {
+        mpBadgeEl.style.display = 'inline-block';
+        mpBadgeEl.className = 'dc-mp-badge';
+        mpBadgeEl.innerHTML = '<span>赛 点</span>';
+      } else {
+        mpBadgeEl.style.display = 'none';
+      }
+
+      const metaParts = [];
+      if (place) metaParts.push(`排名 #${place}`);
+      if (p.tier) metaParts.push(p.tier);
+      if (p.damage) metaParts.push(`场伤 ${p.damage}`);
+      document.getElementById('dcMeta').textContent = metaParts.join(' · ');
+
+      document.getElementById('dcKills').textContent = kills;
+      document.getElementById('dcTotal').textContent = fmtScore(total);
+
+      const dcHero = document.getElementById('dcHero');
+      if (hero) {
+        dcHero.innerHTML = `<img src="${heroUrl(hero)}" onerror="this.parentNode.innerHTML='<div class=\\'placeholder\\'>?</div>'">`;
+      } else {
+        dcHero.innerHTML = `<div class="placeholder">?</div>`;
+      }
+    }
+  }
+}
+</script>
+</body>
+</html>
