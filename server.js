@@ -136,7 +136,7 @@ function normalizeState(s) {
   });
 
   if (typeof s.currentGame !== 'number') s.currentGame = 0;
-  if (typeof s.threshold !== 'number' || [39, 19, 28, 12].includes(s.threshold)) {
+  if (typeof s.threshold !== 'number' || !isFinite(s.threshold) || s.threshold <= 0) {
     s.threshold = DEFAULT_THRESHOLD;
   }
   if (typeof s.visible !== 'boolean') s.visible = true;

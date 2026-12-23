@@ -55,6 +55,21 @@
   .game-selector { display: flex; gap: 6px; align-items: center; margin-right: 8px; flex-wrap: wrap; }
   .game-selector span { color: var(--sub); font-size: 14px; margin-right: 4px; font-weight: 700; }
 
+  .threshold-box {
+    display: flex; align-items: center; gap: 8px;
+    padding: 3px 4px 3px 12px; border-radius: 7px;
+    background: #fff; border: 1.5px solid rgba(20,24,32,.15);
+  }
+  .threshold-box > span { color: var(--sub); font-size: 13px; font-weight: 800; white-space: nowrap; }
+  .threshold-box input {
+    width: 82px; padding: 6px 8px; text-align: center;
+    background: #fff; border: 1.5px solid rgba(20,24,32,.14); border-radius: 6px;
+    font-family: 'RussoOne', sans-serif; font-size: 15px; font-weight: 700;
+    color: var(--red); outline: none;
+  }
+  .threshold-box input:focus { border-color: var(--red); }
+  .threshold-box button.main-btn { padding: 6px 12px; font-size: 13px; }
+
   .table-wrap {
     overflow-x: auto; border: 1px solid var(--line); border-radius: 12px;
     background: var(--glass); margin-top: 6px;
@@ -189,7 +204,7 @@
 </div>
 
 <h1>永劫无间 · 副裁判端</h1>
-<div class="sub">极速录入 · 击杀 1 / 个 · 排名 2/1/0.5/0.5 · 赛点 12.5 分 · 武道对决 0/0.5/1/2</div>
+<div class="sub">极速录入 · 击杀 1 / 个 · 排名 2/1/0.5/0.5 · 赛点分手动设置 · 武道对决 0/0.5/1/2</div>
 
 <div class="warn-banner" id="warnBanner"></div>
 <div class="wudao-info-banner" id="wudaoInfoBanner"></div>
@@ -205,6 +220,11 @@
     <button id="gameBtn4" class="main-btn" onclick="switchView(4)">第5局</button>
   </div>
   <button id="wudaoToggleBtn" class="main-btn" onclick="toggleWudaoEnabled()">武道对决：关</button>
+  <div class="threshold-box">
+    <span>赛点线</span>
+    <input type="number" id="thresholdInput" min="0.1" step="0.5" value="12.5" inputmode="decimal">
+    <button id="thresholdApplyBtn" class="main-btn">应用</button>
+  </div>
   <button id="addPlayerBtn" class="main-btn">＋ 添加选手</button>
   <button id="reloadAssetsBtn" class="main-btn">🔄 刷新资源</button>
   <button id="exportDataBtn" class="main-btn">⬇ 导出数据</button>
@@ -318,6 +338,27 @@ function calcTotal(p) {
   return total;
 }
 
+function syncThresholdInput() {
+  const el = document.getElementById('thresholdInput');
+  if (!el || document.activeElement === el) return;
+  el.value = state.threshold;
+}
+
+async function applyThreshold() {
+  if (!state) return;
+  const el = document.getElementById('thresholdInput');
+  const val = Number(el.value);
+  if (!isFinite(val) || val <= 0) {
+    alert('请输入大于 0 的赛点分数');
+    el.value = state.threshold;
+    return;
+  }
+  state.threshold = Math.round(val * 100) / 100;
+  el.value = state.threshold;
+  await saveStateImmediate();
+  render();
+}
+
 function updateTabs() {
   const isW = refereeView === 'wudao';
   const wudaoTab = document.getElementById('wudaoTabBtn');
@@ -379,6 +420,7 @@ async function toggleWudaoEnabled() {
 }
 
 function render() {
+  syncThresholdInput();
   const isW = refereeView === 'wudao';
   document.getElementById('normalTableWrap').style.display = isW ? 'none' : 'block';
   document.getElementById('wudaoTableWrap').style.display = isW ? 'block' : 'none';
@@ -733,6 +775,10 @@ async function importDataFromFile(file) {
 }
 
 document.getElementById('exportDataBtn').onclick = exportData;
+document.getElementById('thresholdApplyBtn').onclick = applyThreshold;
+document.getElementById('thresholdInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') applyThreshold();
+});
 document.getElementById('importDataBtn').onclick = () => {
   const input = document.getElementById('importFileInput');
   input.value = '';
