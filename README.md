@@ -228,7 +228,7 @@ https://你的域名/referee.html
 目前几个 HTML 里的 `API` 可能是写死的线上地址，例如：
 
 ```js
-const API = 'https://match-production-529746ca.up.railway.app';
+const API = 'https://naraka-moblie-match-production.up.railway.app';
 ```
 
 如果你部署到自己的域名，建议改成同源：
