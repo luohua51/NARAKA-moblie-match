@@ -176,13 +176,10 @@ function saveData() {
 function calcRankPoints(rank) {
   if (!rank) return 0;
   switch (rank) {
-    case 1: return 1.2;
-    case 2: return 0.9;
+    case 1: return 2;
+    case 2: return 1;
     case 3: return 0.5;
-    case 4: return 0.4;
-    case 5: return 0.3;
-    case 6: return 0.2;
-    case 7: return 0.1;
+    case 4: return 0.5;
     default: return 0;
   }
 }

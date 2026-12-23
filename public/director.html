@@ -216,7 +216,7 @@
   <div class="header-bar">
     <div class="header-title">
       <h1>永劫无间 · 导播控制台</h1>
-      <div class="sub">击杀 1 / 排名 2.5~0.1 / 前置武道可选 / 赛点 12.5 分</div>
+      <div class="sub">击杀 1 / 排名 2/1/0.5 · 第5名起 0 / 前置武道可选 / 赛点 12.5 分</div>
     </div>
     <div class="stat-cards">
       <div class="stat-card"><div class="label">当前局</div><div class="value" id="curGameLabel">-</div></div>
@@ -343,13 +343,10 @@ function escapeHtml(str) {
 function calcRankPoints(rank) {
   if (!rank) return 0;
   switch (rank) {
-    case 1: return 1.2;
-    case 2: return 0.9;
+    case 1: return 2;
+    case 2: return 1;
     case 3: return 0.5;
-    case 4: return 0.4;
-    case 5: return 0.3;
-    case 6: return 0.2;
-    case 7: return 0.1;
+    case 4: return 0.5;
     default: return 0;
   }
 }
