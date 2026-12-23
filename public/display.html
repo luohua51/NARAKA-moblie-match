@@ -352,12 +352,12 @@
   }
   .sb-head, .sb-row {
     display: grid;
-    grid-template-columns: 100px 96px 1fr repeat(5, 158px) 210px;
+    grid-template-columns: 100px 96px 1fr var(--games-cols, repeat(5, 158px)) 210px;
     align-items: center; text-align: center;
   }
   .scoreboard.has-wudao .sb-head,
   .scoreboard.has-wudao .sb-row {
-    grid-template-columns: 92px 92px 1fr 136px repeat(5, 148px) 200px;
+    grid-template-columns: 92px 92px 1fr 136px var(--games-cols, repeat(5, 148px)) 200px;
   }
   .sb-head {
     height: 56px; box-sizing: border-box;
@@ -741,9 +741,10 @@ function renderScoreboard(data) {
   });
 
   if (!standings.length) bodyHtml = '<div class="empty-state">等待数据…</div>';
+  const gameColW = Math.max(52, Math.min(showWudao ? 148 : 158, Math.floor((showWudao ? 740 : 790) / maxGames)));
   const full = document.getElementById('fullBoard');
   if (full) {
-    full.innerHTML = `<div class="scoreboard-wrap" style="height:100%">${champHtml}<div class="scoreboard ${showWudao ? 'has-wudao' : ''}">${headHtml}<div class="sb-body">${bodyHtml}</div></div></div>`;
+    full.innerHTML = `<div class="scoreboard-wrap" style="height:100%">${champHtml}<div class="scoreboard ${showWudao ? 'has-wudao' : ''}" style="--games-cols: repeat(${maxGames}, ${gameColW}px)">${headHtml}<div class="sb-body">${bodyHtml}</div></div></div>`;
   }
 }
 

@@ -62,6 +62,7 @@ function getAssetFiles(dir) {
 }
 
 const MAX_PLAYERS = 16;
+const MAX_GAMES = 10;
 const DISPLAY_MODES = ['hero-wall', 'scoreboard', 'hero-wall-board', 'hidden'];
 const DEFAULT_THRESHOLD = 12.5;
 
@@ -101,15 +102,16 @@ function defaultData() {
   };
 }
 
-function normalizeSummaryGame(val) {
+function normalizeSummaryGame(val, maxGames = 5) {
   if (val === 'hidden' || val === 'auto' || val === 'champion' || val === 'standings') return val;
   const n = parseInt(val, 10);
-  if (!isNaN(n) && n >= 0 && n < 5) return n;
+  if (!isNaN(n) && n >= 0 && n < maxGames) return n;
   return 'auto';
 }
 
 function normalizeState(s) {
-  if (typeof s.maxGames !== 'number') s.maxGames = 5;
+  if (typeof s.maxGames !== 'number' || !isFinite(s.maxGames)) s.maxGames = 5;
+  s.maxGames = Math.min(MAX_GAMES, Math.max(1, Math.round(s.maxGames)));
   if (!Array.isArray(s.players)) s.players = [];
 
   s.players.forEach(p => {
@@ -136,6 +138,7 @@ function normalizeState(s) {
   });
 
   if (typeof s.currentGame !== 'number') s.currentGame = 0;
+  if (s.currentGame >= s.maxGames) s.currentGame = s.maxGames - 1;
   if (typeof s.threshold !== 'number' || !isFinite(s.threshold) || s.threshold <= 0) {
     s.threshold = DEFAULT_THRESHOLD;
   }
@@ -150,7 +153,7 @@ function normalizeState(s) {
   if (typeof s.wudaoMatchVisible !== 'boolean') s.wudaoMatchVisible = false;
   if (typeof s.wudaoPlayerA !== 'string') s.wudaoPlayerA = '';
   if (typeof s.wudaoPlayerB !== 'string') s.wudaoPlayerB = '';
-  s.summaryGame = normalizeSummaryGame(s.summaryGame);
+  s.summaryGame = normalizeSummaryGame(s.summaryGame, s.maxGames);
   return s;
 }
 
@@ -311,7 +314,7 @@ app.post('/api/update', (req, res) => {
   if (typeof ns.wudaoMatchVisible === 'boolean') state.wudaoMatchVisible = ns.wudaoMatchVisible;
   if (typeof ns.wudaoPlayerA === 'string') state.wudaoPlayerA = ns.wudaoPlayerA;
   if (typeof ns.wudaoPlayerB === 'string') state.wudaoPlayerB = ns.wudaoPlayerB;
-  if (ns.summaryGame !== undefined) state.summaryGame = normalizeSummaryGame(ns.summaryGame);
+  if (ns.summaryGame !== undefined) state.summaryGame = normalizeSummaryGame(ns.summaryGame, state.maxGames);
 
   normalizeState(state);
   saveData();
@@ -329,7 +332,7 @@ app.post('/api/display/mode', (req, res) => {
   if (typeof liveBoardVisible === 'boolean') state.liveBoardVisible = liveBoardVisible;
   if (typeof cardVisible === 'boolean') state.cardVisible = cardVisible;
   if (cardPlayerId !== undefined) state.cardPlayerId = cardPlayerId;
-  if (summaryGame !== undefined) state.summaryGame = normalizeSummaryGame(summaryGame);
+  if (summaryGame !== undefined) state.summaryGame = normalizeSummaryGame(summaryGame, state.maxGames);
   if (typeof wudaoEnabled === 'boolean') {
     state.wudaoEnabled = wudaoEnabled;
     if (!wudaoEnabled) {
@@ -359,6 +362,7 @@ app.post('/api/reset', (req, res) => {
 app.post('/api/add-player', (req, res) => {
   if (state.players.length >= MAX_PLAYERS) return res.status(400).json({ error: `最多 ${MAX_PLAYERS} 名` });
   state.players.push(defaultPlayer(state.players.length + 1));
+  normalizeState(state);
   saveData();
   broadcast();
   res.json({ ok: true, state });
